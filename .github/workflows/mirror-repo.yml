@@ -1,0 +1,39 @@
+name: Mirror Source Repo
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo_url:
+        description: 'Source repository URL (full .git URL)'
+        required: true
+        default: 'https://github.com/x42w9YAxg7UMwrxGU8bwgVK5F6HtFHqD/Qegnq22B4RghkNCf.git'
+      target_branch:
+        description: 'Target branch to sync (e.g., main)'
+        required: true
+        default: 'main'
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ inputs.target_branch }}
+          fetch-depth: 0  # Full history
+
+      - name: Add source remote and fetch
+        run: |
+          git remote add source ${{ inputs.source_repo_url }} || git remote set-url source ${{ inputs.source_repo_url }}
+          git fetch source --progress --all --tags --prune
+
+      - name: Hard reset target to source
+        run: |
+          git checkout ${{ inputs.target_branch }}
+          git reset --hard source/${{ inputs.target_branch }}
+          git clean -fd
+          git push origin ${{ inputs.target_branch }} --force-with-lease
+
+permissions:
+  contents: write
